@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewBag.MetaTitle ?? "Elite AI Systems"</title>
+    <meta name="description" content="@ViewBag.MetaDescription" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <nav class="navbar">
+            <div class="container">
+                <div class="navbar-content">
+                    <a asp-controller="Home" asp-action="Index" class="navbar-brand">
+                        <span class="logo-text">EliteAI Systems</span>
+                    </a>
+                    <div class="navbar-menu">
+                        <a asp-controller="Courses" asp-action="Index" class="nav-link">Courses</a>
+                        <a asp-controller="Home" asp-action="About" class="nav-link">About</a>
+                        <a asp-controller="Home" asp-action="Contact" class="nav-link">Contact</a>
+                    </div>
+                    <div class="navbar-actions">
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-outline">Login</a>
+                        <a asp-controller="Account" asp-action="Register" class="btn btn-primary">Start Free Trial</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <main>
+        @RenderBody()
+    </main>
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom">
+                <p>&copy; @DateTime.Now.Year Elite AI Systems. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

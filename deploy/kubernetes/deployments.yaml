@@ -1,0 +1,330 @@
+# Kubernetes Deployment Manifests
+# ============================================
+
+---
+# Namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eliteai-systems
+
+---
+# ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eliteai-config
+  namespace: eliteai-systems
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+  JwtSettings__Issuer: "EliteAIIdentityService"
+  JwtSettings__Audience: "EliteAIClient"
+
+---
+# Secrets
+apiVersion: v1
+kind: Secret
+metadata:
+  name: eliteai-secrets
+  namespace: eliteai-systems
+type: Opaque
+stringData:
+  sql-password: "YourStrong@Passw0rd"
+  jwt-secret: "YourSuperSecretKeyForJWTTokenGeneration123456789"
+  stripe-secret: "sk_live_your_key_here"
+
+---
+# Identity Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+  namespace: eliteai-systems
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: identity-service
+  template:
+    metadata:
+      labels:
+        app: identity-service
+    spec:
+      containers:
+      - name: identity-service
+        image: eliteai/identity-service:latest
+        ports:
+        - containerPort: 80
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          valueFrom:
+            configMapKeyRef:
+              name: eliteai-config
+              key: ASPNETCORE_ENVIRONMENT
+        - name: ConnectionStrings__DefaultConnection
+          value: "Server=sqlserver-service;Database=EliteAI_Identity;User Id=sa;Password=$(SQL_PASSWORD);TrustServerCertificate=true"
+        - name: SQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: eliteai-secrets
+              key: sql-password
+        - name: JwtSettings__SecretKey
+          valueFrom:
+            secretKeyRef:
+              name: eliteai-secrets
+              key: jwt-secret
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5
+
+---
+# Identity Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service
+  namespace: eliteai-systems
+spec:
+  selector:
+    app: identity-service
+  ports:
+  - protocol: TCP
+    port: 8001
+    targetPort: 80
+  type: ClusterIP
+
+---
+# Course Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: course-service
+  namespace: eliteai-systems
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: course-service
+  template:
+    metadata:
+      labels:
+        app: course-service
+    spec:
+      containers:
+      - name: course-service
+        image: eliteai/course-service:latest
+        ports:
+        - containerPort: 80
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          valueFrom:
+            configMapKeyRef:
+              name: eliteai-config
+              key: ASPNETCORE_ENVIRONMENT
+        - name: ConnectionStrings__DefaultConnection
+          value: "Server=sqlserver-service;Database=EliteAI_Course;User Id=sa;Password=$(SQL_PASSWORD);TrustServerCertificate=true"
+        - name: SQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: eliteai-secrets
+              key: sql-password
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+
+---
+# Course Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: course-service
+  namespace: eliteai-systems
+spec:
+  selector:
+    app: course-service
+  ports:
+  - protocol: TCP
+    port: 8002
+    targetPort: 80
+  type: ClusterIP
+
+---
+# API Gateway Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: eliteai-systems
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+      - name: api-gateway
+        image: eliteai/api-gateway:latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+
+---
+# API Gateway Service (LoadBalancer)
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: eliteai-systems
+spec:
+  selector:
+    app: api-gateway
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
+  type: LoadBalancer
+
+---
+# Web MVC Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-mvc
+  namespace: eliteai-systems
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: web-mvc
+  template:
+    metadata:
+      labels:
+        app: web-mvc
+    spec:
+      containers:
+      - name: web-mvc
+        image: eliteai/web-mvc:latest
+        ports:
+        - containerPort: 80
+        env:
+        - name: ApiGateway__BaseUrl
+          value: "http://api-gateway"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+
+---
+# Web MVC Service (LoadBalancer)
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-mvc
+  namespace: eliteai-systems
+spec:
+  selector:
+    app: web-mvc
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
+  type: LoadBalancer
+
+---
+# Horizontal Pod Autoscaler for Course Service
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: course-service-hpa
+  namespace: eliteai-systems
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: course-service
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+
+---
+# Ingress for HTTPS
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eliteai-ingress
+  namespace: eliteai-systems
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  tls:
+  - hosts:
+    - eliteaisystems.com
+    - www.eliteaisystems.com
+    secretName: eliteai-tls
+  rules:
+  - host: eliteaisystems.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: web-mvc
+            port:
+              number: 80
+  - host: api.eliteaisystems.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: api-gateway
+            port:
+              number: 80

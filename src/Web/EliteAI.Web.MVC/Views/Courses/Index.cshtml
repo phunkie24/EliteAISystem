@@ -1,0 +1,175 @@
+@model EliteAI.Web.MVC.Models.CourseListViewModel
+@{
+    ViewData["Title"] = "All Courses";
+}
+
+<section class="page-header">
+    <div class="container">
+        <h1 class="page-title">All Courses</h1>
+        <p class="page-subtitle">Explore our complete catalog of AI engineering courses</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="courses-layout">
+            <!-- Filters Sidebar -->
+            <aside class="filters-sidebar">
+                <div class="filter-group">
+                    <h3 class="filter-title">Category</h3>
+                    <div class="filter-options">
+                        <label class="filter-option">
+                            <input type="checkbox" name="category" value="data-engineering">
+                            <span>Data Engineering</span>
+                        </label>
+                        <label class="filter-option">
+                            <input type="checkbox" name="category" value="ml-engineering">
+                            <span>ML Engineering</span>
+                        </label>
+                        <label class="filter-option">
+                            <input type="checkbox" name="category" value="generative-ai">
+                            <span>Generative AI</span>
+                        </label>
+                        <label class="filter-option">
+                            <input type="checkbox" name="category" value="agentic-ai">
+                            <span>Agentic AI</span>
+                        </label>
+                        <label class="filter-option">
+                            <input type="checkbox" name="category" value="mlops">
+                            <span>MLOps</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="filter-group">
+                    <h3 class="filter-title">Level</h3>
+                    <div class="filter-options">
+                        <label class="filter-option">
+                            <input type="radio" name="level" value="all" checked>
+                            <span>All Levels</span>
+                        </label>
+                        <label class="filter-option">
+                            <input type="radio" name="level" value="beginner">
+                            <span>Beginner</span>
+                        </label>
+                        <label class="filter-option">
+                            <input type="radio" name="level" value="intermediate">
+                            <span>Intermediate</span>
+                        </label>
+                        <label class="filter-option">
+                            <input type="radio" name="level" value="advanced">
+                            <span>Advanced</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="filter-group">
+                    <h3 class="filter-title">Price</h3>
+                    <div class="filter-options">
+                        <label class="filter-option">
+                            <input type="radio" name="price" value="all" checked>
+                            <span>All Prices</span>
+                        </label>
+                        <label class="filter-option">
+                            <input type="radio" name="price" value="free">
+                            <span>Free</span>
+                        </label>
+                        <label class="filter-option">
+                            <input type="radio" name="price" value="paid">
+                            <span>Paid</span>
+                        </label>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Courses Grid -->
+            <div class="courses-content">
+                <div class="courses-header">
+                    <div class="courses-count">
+                        Showing @Model.Courses.Count of @Model.TotalCount courses
+                    </div>
+                    <div class="courses-sort">
+                        <select class="form-select">
+                            <option value="popular">Most Popular</option>
+                            <option value="newest">Newest First</option>
+                            <option value="rating">Highest Rated</option>
+                            <option value="price-low">Price: Low to High</option>
+                            <option value="price-high">Price: High to Low</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="courses-grid">
+                    @foreach (var course in Model.Courses)
+                    {
+                        <div class="course-card" data-category="@course.Slug">
+                            <div class="course-image">
+                                <img src="@course.ThumbnailUrl" alt="@course.Title" />
+                                <div class="course-level">@course.Level</div>
+                            </div>
+                            <div class="course-body">
+                                <div class="course-meta">
+                                    <span class="course-duration">
+                                        <i class="fas fa-clock"></i> @course.DurationHours hours
+                                    </span>
+                                    <span class="course-students">
+                                        <i class="fas fa-users"></i> @course.TotalStudents.ToString("N0")
+                                    </span>
+                                </div>
+                                <h3 class="course-title">@course.Title</h3>
+                                <p class="course-description">@course.ShortDescription</p>
+                                <div class="course-instructor">
+                                    <div class="instructor-avatar">
+                                        <i class="fas fa-user-circle"></i>
+                                    </div>
+                                    <div class="instructor-info">
+                                        <div class="instructor-name">@course.InstructorName</div>
+                                        <div class="instructor-role">Expert Instructor</div>
+                                    </div>
+                                </div>
+                                <div class="course-footer">
+                                    <div class="course-rating">
+                                        <i class="fas fa-star"></i>
+                                        <span>@course.Rating</span>
+                                    </div>
+                                    <div class="course-price">$@course.Price</div>
+                                </div>
+                                <a asp-controller="Courses" asp-action="Details" asp-route-slug="@course.Slug" 
+                                   class="btn btn-primary btn-block">
+                                    View Course
+                                </a>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Pagination -->
+                @if (Model.TotalPages > 1)
+                {
+                    <div class="pagination">
+                        @if (Model.CurrentPage > 1)
+                        {
+                            <a href="?page=@(Model.CurrentPage - 1)" class="pagination-link">
+                                <i class="fas fa-chevron-left"></i>
+                            </a>
+                        }
+
+                        @for (int i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <a href="?page=@i" class="pagination-link @(i == Model.CurrentPage ? "active" : "")">
+                                @i
+                            </a>
+                        }
+
+                        @if (Model.CurrentPage < Model.TotalPages)
+                        {
+                            <a href="?page=@(Model.CurrentPage + 1)" class="pagination-link">
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,182 @@
+version: '3.8'
+
+services:
+  # API Gateway
+  gateway:
+    build:
+      context: ./src/ApiGateway/EliteAI.Gateway
+      dockerfile: Dockerfile
+    container_name: eliteai-gateway
+    ports:
+      - "5000:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+    depends_on:
+      - identity-service
+      - course-service
+      - redis
+    networks:
+      - eliteai-network
+
+  # Identity Service
+  identity-service:
+    build:
+      context: ./src/Services/Identity/EliteAI.Identity.API
+      dockerfile: Dockerfile
+    container_name: eliteai-identity
+    ports:
+      - "5001:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=EliteAI_Identity;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true
+      - ConnectionStrings__Redis=redis:6379
+      - JwtSettings__SecretKey=YourSuperSecretKeyForJWTTokenGeneration123456789
+      - JwtSettings__Issuer=EliteAIIdentityService
+      - JwtSettings__Audience=EliteAIClient
+      - JwtSettings__ExpirationMinutes=60
+    depends_on:
+      - sqlserver
+      - redis
+    networks:
+      - eliteai-network
+
+  # Course Service
+  course-service:
+    build:
+      context: ./src/Services/Course/EliteAI.Course.API
+      dockerfile: Dockerfile
+    container_name: eliteai-course
+    ports:
+      - "5002:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=EliteAI_Course;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true
+      - ConnectionStrings__Redis=redis:6379
+    depends_on:
+      - sqlserver
+      - redis
+    networks:
+      - eliteai-network
+
+  # Payment Service
+  payment-service:
+    build:
+      context: ./src/Services/Payment/EliteAI.Payment.API
+      dockerfile: Dockerfile
+    container_name: eliteai-payment
+    ports:
+      - "5003:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=EliteAI_Payment;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true
+      - Stripe__SecretKey=sk_test_your_key_here
+      - Stripe__PublishableKey=pk_test_your_key_here
+    depends_on:
+      - sqlserver
+    networks:
+      - eliteai-network
+
+  # SaaS Service
+  saas-service:
+    build:
+      context: ./src/Services/SaaS/EliteAI.SaaS.API
+      dockerfile: Dockerfile
+    container_name: eliteai-saas
+    ports:
+      - "5004:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=EliteAI_SaaS;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true
+    depends_on:
+      - sqlserver
+    networks:
+      - eliteai-network
+
+  # Web MVC Application
+  web-mvc:
+    build:
+      context: ./src/Web/EliteAI.Web.MVC
+      dockerfile: Dockerfile
+    container_name: eliteai-web
+    ports:
+      - "5005:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ApiGateway__BaseUrl=http://gateway:80
+      - ConnectionStrings__Redis=redis:6379
+    depends_on:
+      - gateway
+      - redis
+    networks:
+      - eliteai-network
+
+  # SQL Server
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: eliteai-sqlserver
+    ports:
+      - "1433:1433"
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong@Passw0rd
+      - MSSQL_PID=Developer
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    networks:
+      - eliteai-network
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: eliteai-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - eliteai-network
+
+  # RabbitMQ (Message Queue)
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: eliteai-rabbitmq
+    ports:
+      - "5672:5672"   # AMQP port
+      - "15672:15672" # Management UI
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin123
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - eliteai-network
+
+  # Seq (Centralized Logging)
+  seq:
+    image: datalust/seq:latest
+    container_name: eliteai-seq
+    ports:
+      - "5341:80"
+    environment:
+      - ACCEPT_EULA=Y
+    volumes:
+      - seq-data:/data
+    networks:
+      - eliteai-network
+
+networks:
+  eliteai-network:
+    driver: bridge
+
+volumes:
+  sqlserver-data:
+  redis-data:
+  rabbitmq-data:
+  seq-data:
